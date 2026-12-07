@@ -1,56 +1,82 @@
-#include <stdio.h>
-#include "driver/gpio.h"
+#ifndef LED_MATRIX_H
+#define LED_MATRIX_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "esp_err.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "driver/spi_master.h"
 
-// === Pin definitions ===
-#define DATA_PIN   12
-#define CLOCK_PIN  25
-#define LATCH_PIN  13
+//Pins connecting the ESP32-S3 to the MAX7219 LED driver
+#define LED_MATRIX_CLK   18   // SPI clock
+#define LED_MATRIX_DIN   16   // SPI data (MOSI)
+#define LED_MATRIX_LOAD  17   // Latch / chip-select, controlled by software
 
-// === Configuration ===
-#define NUM_REGISTERS 4
-#define NUM_LEDS (NUM_REGISTERS * 8)
+//The matrix is 8 LEDs wide and 8 LEDs tall
+#define LED_MATRIX_WIDTH  8
+#define LED_MATRIX_HEIGHT 8
+#define NUM_LEDS (LED_MATRIX_WIDTH * LED_MATRIX_HEIGHT)
 
-static uint8_t shift_data[NUM_REGISTERS] = {0};
-
-// === Letter patterns (5x6 font) ===
-static const uint8_t letterS[5] = {
-    0b011110,
-    0b010000,
-    0b011110,
-    0b000010,
-    0b011110
+/*
+ * Letter drawings for S, R and A.
+ *
+ * Each letter is 8 rows tall and 8 columns wide.
+ * A 1 means "LED on" and a 0 means "LED off".
+ * The letters fill the whole 8x8 matrix when displayed.
+ */
+static const uint8_t letterS[8] = {
+    0b00111100,
+    0b01100110,
+    0b01100000,
+    0b00111100,
+    0b00000110,
+    0b00000110,
+    0b01100110,
+    0b00111100
 };
 
-static const uint8_t letterR[5] = {
-    0b011110,
-    0b010010,
-    0b011110,
-    0b010100,
-    0b010010
+static const uint8_t letterR[8] = {
+    0b11111000,
+    0b11001100,
+    0b11001100,
+    0b11111000,
+    0b11110000,
+    0b11011000,
+    0b11001100,
+    0b11000110
 };
 
-static const uint8_t letterA[5] = {
-    0b011110,
-    0b010010,
-    0b011110,
-    0b010010,
-    0b010010
+static const uint8_t letterA[8] = {
+    0b00011000,
+    0b00111100,
+    0b01100110,
+    0b01100110,
+    0b01111110,
+    0b01100110,
+    0b01100110,
+    0b01100110
 };
 
-// === Helper Functions ===
-//Initialize GPIO's attached with the shift registers
-static void gpio_init();
+//Functions used to control the matrix
 
-// Send all 32 bits to the cascaded shift registers
-static void update_shift_registers(void);
+// Set up the SPI bus, the MAX7219 driver, and clear the display.
+esp_err_t led_matrix_init(void);
 
-// Turn ON or OFF a specific LED (0–31)
-static void set_led(int led_index, bool state);
+// Set LED brightness from 0 (dim) to 15 (bright).
+esp_err_t led_matrix_set_brightness(uint8_t level);
 
-// Turn OFF all LEDs
-static void clear_all(void);
+// Turn one LED on or off at column x and row y (both from 0 to 7).
+esp_err_t led_matrix_set_pixel(uint8_t x, uint8_t y, bool on);
 
-// Display a 5x6 pattern on the LED matrix
-static void display_pattern(const uint8_t pattern[5]);
+// Send the current picture to the MAX7219 so it appears on the LEDs.
+esp_err_t led_matrix_show(void);
+
+// Turn all LEDs off.
+esp_err_t led_matrix_clear(void);
+
+// Draw one 8x8 letter on the matrix.
+void display_pattern(const uint8_t pattern[LED_MATRIX_HEIGHT]);
+
+#endif

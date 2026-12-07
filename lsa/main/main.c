@@ -1,4 +1,4 @@
-#include "lsa.c"
+#include "lsa.h"
 
 void app_main(void)
 {

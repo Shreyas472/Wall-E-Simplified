@@ -1,129 +1,134 @@
-# 🌐 ESP32 Web Server - Input Form Project
+# ESP-IDF Web Server Example
 
-This project sets up an **ESP32** as a Wi-Fi client (station mode), connects it to your Wi-Fi network, and starts a **web server**. The server hosts a simple web page where you can submit a **string** and an **integer** using HTML forms. Submitted data is logged on the ESP32.
+This repository demonstrates how to run an HTTP web server on the ESP32-S3 and receive data from a browser using the ESP-IDF framework.
 
----
+## Overview
 
-## 📋 What This Project Does
+The ESP32-S3 connects to a Wi-Fi network as a station (client) and starts a small HTTP server. The server hosts a page with two forms, one for an integer and one for a string. When a form is submitted, the browser sends the value to the ESP32-S3 as a `GET` request, and the firmware logs and stores the received value.
 
-- Connects ESP32 to a Wi-Fi network (as a client).
-- Runs a lightweight **HTTP server** on the ESP32.
-- Serves an HTML page with two input forms:
-  - One for integers.
-  - One for strings.
-- When you submit either form, the data is sent back to the ESP32 via a `GET` request.
-- The ESP32 receives the data, logs it, and stores it in a variable.
+## Components Used
 
----
+- ESP32-S3 Development Board (SRA board)
+- 2.4 GHz Wi-Fi network
+- A phone or computer on the same network, with a browser
 
-## 🛠️ Prerequisites
+## How It Works
 
-- ESP32 board
-- ESP-IDF development environment installed
-- USB cable to connect ESP32 to your computer
-- Wi-Fi network to connect to
+1. **Wi-Fi Initialization:** The network stack, default event loop and default station interface are created, and the Wi-Fi driver is initialized.
+2. **Wi-Fi Connection:** The station is configured with the SSID and password, then started and connected to the access point.
+3. **HTTP Server:** The server is started and two URI handlers are registered: `/` and `/get`.
+4. **Serving the Page:** A `GET /` request returns an HTML page with two forms and JavaScript that sends the form data with `XMLHttpRequest`.
+5. **Receiving Data:** A `GET /get` request reads the query string, extracts the `int` or `str` parameter, stores it, and replies with `The data was sent ...`.
 
----
+## Example Code
 
-## 🧠 Key Concepts
-
-### 🛱 Wi-Fi Station Mode
-
-ESP32 connects to an existing Wi-Fi network using your provided `SSID` and `PASSWORD`. You must change these:
-
+### `main/main.c`
 ```c
-#define SSID "your ssid"
-#define PASS "your password"
+void app_main(void)
+{
+    nvs_flash_init();
+    wifi_connect();
+    webserver_start();
+}
 ```
 
----
+The Wi-Fi setup is in `main/wifi.c`, and the page and HTTP handlers are in `main/webserver.c`. The matching headers are `main/wifi.h` and `main/webserver.h`.
 
-### 🌍 Web Server (HTTP)
+The query string is parsed in the `/get` handler:
+```c
+char param[32];
+if (httpd_query_key_value(buf, "str", param, sizeof(param)) == ESP_OK) {
+    strcpy(stringg, param);
+    printf("%s\n", stringg);
+    ESP_LOGI(TAG, "The string value = %s", param);
+}
+if (httpd_query_key_value(buf, "int", param, sizeof(param)) == ESP_OK) {
+    integer = atoi(param);
+    printf("%d\n", integer);
+    ESP_LOGI(TAG, "The int value = %s", param);
+}
+```
 
-- Uses ESP-IDF's built-in HTTP server.
-- Listens for `GET` requests at `/` and `/get`.
+## Explanation of Key Functions
 
----
+### `wifi_connect()`
+This function in `main/wifi.c` performs the Wi-Fi setup in four phases: initialize the network stack and event loop, configure the station with `WIFI_SSID` and `WIFI_PASSWORD`, start the Wi-Fi driver, and connect to the access point. The event handler prints the IP address once the board joins the network.
 
-### 🧾 HTML Page
+### `get_handler(httpd_req_t *req)`
+This function serves the page at `/`. It sends an HTML document containing two forms and a JavaScript block that intercepts each submit, builds a query string, and sends it to `/get` without reloading the page.
 
-When you access the ESP32's IP address from a browser, you see a form with:
+### `get_handler_str(httpd_req_t *req)`
+This function handles `/get`. It logs the `Host` header, reads the URL query string, and checks for the `str` and `int` keys. A string is copied into the global `stringg[64]`, an integer is converted with `atoi()` and stored in the global `integer`, and the handler replies with `The data was sent ...`.
 
-- **Text input for an integer**
-- **Text input for a string**
-- JavaScript sends this data back using AJAX (asynchronous request)
+### `webserver_start()`
+This function in `main/webserver.c` starts the HTTP server with `httpd_start()` and registers the two URI handlers.
 
----
+## Expected Output
 
-## 🧪 What Happens Internally
-
-1. ESP32 boots up.
-2. It connects to your Wi-Fi network.
-3. It starts the HTTP server.
-4. You access the ESP32 via its IP address in your browser.
-5. You submit a value through one of the forms.
-6. ESP32 receives and logs:
-   - `int` value → stored in global `int integer;`
-   - `str` value → stored in global `char stringg[64];`
-7. The server replies with `"The data was sent ..."`.
-
----
-
-## 🗅️ Output Example
-
-Serial monitor output (via `idf.py monitor`) when a value is submitted:
-
+When the board connects, the serial monitor prints the IP address assigned by the network:
 ```
 WiFi connecting ...
 WiFi connected ...
 WiFi got IP ...
-
-Found URL query: int=42
-42
-The int value = 42
-
-Found URL query: str=hello
-hello
-The string value = hello
+Connected. Open http://192.168.x.x in your browser
 ```
 
----
+Open that URL in a browser on the same network to see the form.
 
-## 🚀 How to Run
+Submitting `42` in the integer form then prints:
+```
+I (1234) ESP32 Server: Host: 192.168.x.x
+I (1234) ESP32 Server: Found URL query: int=42
+42
+I (1234) ESP32 Server: The int value = 42
+```
 
-1. Clone this project or copy the code into your ESP-IDF environment.
+Submitting `hello` in the string form then prints:
+```
+I (1234) ESP32 Server: Host: 192.168.x.x
+I (1234) ESP32 Server: Found URL query: str=hello
+hello
+I (1234) ESP32 Server: The string value = hello
+```
 
-2. Open `main.c` and update your Wi-Fi credentials.
+In the browser, the response area below the forms shows:
+```
+Response: The data was sent ...
+```
 
-3. Build and flash the firmware:
+## Requirements
 
-   ```bash
-   idf.py build
-   idf.py -p /dev/ttyUSB0 flash monitor
-   ```
+- ESP-IDF installed and configured (tested with v6.1.1)
+- ESP32-S3 board (SRA board)
+- 2.4 GHz Wi-Fi network
+- A browser on the same network
 
-4. After boot, find the ESP32 IP address (from logs).
+## Building and Flashing
 
-5. Open that IP in your browser — you'll see the input forms!
+1. Open `main/wifi.c` and set `WIFI_SSID` and `WIFI_PASSWORD` to your network credentials.
+2. Build and flash:
 
-6. Start sending values 🎉
+```bash
+idf.py build
+idf.py -p (PORT) flash
+idf.py -p (PORT) monitor
+```
 
----
+Replace `(PORT)` with the actual serial port of your device.
 
-## 🛀 Notes & Tips
+## Notes
 
-- ESP32 must be on the **same network** as the device accessing it.
-- Avoid sending too long strings (limited buffer size).
-- You can modify the HTML to improve UI or add more fields.
+- The ESP32-S3 and the browser must be on the same network.
+- The ESP32-S3 supports only 2.4 GHz Wi-Fi, so use a 2.4 GHz network.
+- A phone hotspot is a convenient way to test this. Set the hotspot name and password in `main/wifi.c`, flash the board, then check the hotspot's connected-devices list to confirm the ESP32-S3 has joined. The serial monitor also prints the IP address to open.
+- Received strings are limited: `param[32]` in the handler means only the first 31 characters are kept, and `stringg[64]` is the storage buffer.
+- The received values are kept in RAM and are lost when the board resets.
+- The server only uses plain HTTP and handles `GET` requests; it is meant for learning, not for untrusted networks.
 
----
+## References
 
-## 📦 Future Ideas
-
-- Add a POST endpoint with JSON support
-- Display values dynamically on the web page
-- Save inputs to NVS flash
-
----
-
-Feel free to fork and expand on it!
+- [ESP-IDF Documentation - HTTP Server](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s3/api-reference/protocols/esp_http_server.html)
+- [ESP-IDF Documentation - Wi-Fi Station](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s3/api-reference/network/esp_wifi.html)
+- [ESP-IDF Documentation - Event Loop](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s3/api-reference/system/esp_event.html)
+- [MDN - XMLHttpRequest](https://developer.mozilla.org/en-US/docs/Web/API/XMLHttpRequest)
+- [IDF Examples - HTTP Server](https://github.com/espressif/esp-idf/tree/master/examples/protocols/http_server)

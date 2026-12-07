@@ -4,18 +4,18 @@ This repository demonstrates how to control a motor using PWM (Pulse Width Modul
 
 ## Overview
 
-The ESP32's MCPWM (Motor Control Pulse Width Modulation) module is used to generate PWM signals that control the speed and direction of a motor.
+The ESP32-S3's MCPWM (Motor Control Pulse Width Modulation) module is used to generate PWM signals that control the speed and direction of a motor. Each motor uses two PWM pins: one for forward and one for backward.
 
 ## Components Used
 
-- ESP32 Development Board
+- ESP32-S3 Development Board (SRA board)
 - Motor Driver
 - DC Motor
 
 ## How It Works
 
-1. **GPIO Initialization:** The PWM control pins for the motor are assigned and initialized.
-2. **PWM Configuration:** The MCPWM module is set up with a frequency of 1000Hz and a duty cycle of 0% initially.
+1. **GPIO Initialization:** Each motor pin is assigned to an MCPWM generator, and the timer, operator and comparators are created.
+2. **PWM Configuration:** The MCPWM timers are enabled and started with a frequency of 1000 Hz and a duty cycle of 0% initially.
 3. **Motor Control:** Functions are implemented to control the motor's speed and direction by adjusting the PWM duty cycle.
 
 ## Example Code
@@ -23,7 +23,7 @@ The ESP32's MCPWM (Motor Control Pulse Width Modulation) module is used to gener
 ### `main.c`
 ```c
 #include <stdio.h>
-#include "pwm.c"
+#include "pwm.h"
 
 void app_main(void)
 {
@@ -49,27 +49,27 @@ void app_main(void)
 ## Explanation of Key Functions
 
 ### `initialize_pwm_gpio_pins()`
-This function initializes the GPIO pins used for PWM control by configuring them with `mcpwm_gpio_init()`.
+This function creates the MCPWM objects for both motors:
+- **Timer:** generates the PWM time base.
+- **Operator:** connects the timer to the comparators and generators.
+- **Comparators:** decide when the output switches off in each period.
+- **Generators:** drive the four motor pins.
 
-### `pwm_gpio_configuration()` 
-This function sets up the PWM parameters, including:
-- **Frequency:** 1000Hz
-- **Duty Cycle:** Initially set to 0%
-- **Counter Mode:** MCPWM_UP_COUNTER
-- **Duty Mode:** MCPWM_DUTY_MODE_0
+### `pwm_gpio_configuration()`
+This function enables and starts the MCPWM timers. The PWM frequency is 1000 Hz, set by a 1 MHz timer resolution and a period of 1000 ticks.
 
 ### `pwm_motor_forward(float duty_cycle)` in pwm.c
 This function sets the PWM signals to move the motor forward:
-- `mcpwm_set_signal_low(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_B);` → Ensures one side of the H-Bridge is low.
-- `mcpwm_set_duty(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_A, duty_cycle);` → Sets the duty cycle for the motor speed.
-- `mcpwm_set_duty_type(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_A, MCPWM_DUTY_MODE_0);` → Specifies the duty mode.
+- `mcpwm_generator_set_force_level(motor_genb[i], 0, true);` → holds one side of the H-bridge low.
+- `mcpwm_generator_set_force_level(motor_gena[i], -1, true);` → lets the other side output PWM.
+- `mcpwm_comparator_set_compare_value(...)` → sets the duty cycle for the motor speed.
 
 ### `pwm_motor_backward(float duty_cycle)`
 This function sets the PWM signals to move the motor backward by applying the duty cycle to the opposite outputs.
 
 ## Expected Output
 
-The motor speed will gradually increase forward from 10% to 80% duty cycle, then reverse with the same pattern:
+The motor speed gradually increases forward from 10% to 75% duty cycle, then reverses with the same pattern:
 ```
 Motor moving forward at 10% duty cycle
 Motor moving forward at 15% duty cycle
@@ -81,10 +81,12 @@ Motor moving backward at 15% duty cycle
 Motor moving backward at 75% duty cycle
 ```
 
+The program does not print these lines itself; they describe what the motor does on the bench.
+
 ## Requirements
 
 - ESP-IDF installed and configured
-- ESP32 board
+- ESP32-S3 board (SRA board)
 - Motor Driver
 - DC Motor
 
@@ -100,10 +102,11 @@ Replace `(PORT)` with the actual serial port of your device.
 
 ## Notes
 
-- The motor speed is controlled by adjusting the PWM duty cycle.
-- The loop continuously increases and decreases the duty cycle to vary the speed.
+- The motor driver pins on the SRA board are GPIO 13, 12, 11 and 10.
+- The duty cycle ranges from 0% (stop) to 100% (full speed).
+- The example sweeps forward and backward between 10% and 75% duty cycle.
 
----
+## References
 
-Happy Coding! 🚀
-
+- [ESP-IDF Documentation - MCPWM](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s3/api-reference/peripherals/mcpwm.html)
+- [IDF Examples - MCPWM](https://github.com/espressif/esp-idf/tree/master/examples/peripherals/mcpwm)

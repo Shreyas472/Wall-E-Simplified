@@ -7,7 +7,7 @@ This example demonstrates the usage of the `ESP_ERROR_CHECK` macro provided by t
 In ESP-IDF, most functions return an `esp_err_t` error code. Manually checking these values can be repetitive and error-prone. The `ESP_ERROR_CHECK` macro simplifies this by:
 
 - Logging the error
-- Aborting the application (in debug builds)
+- Aborting the application
 
 This ensures that issues are caught early during development.
 
@@ -62,15 +62,10 @@ E (123) main: esp_err_t 0x105 at 0x400d1234
 abort() was called at PC 0x400d5678 on core 0
 ```
 
-## Notes
-
-- `ESP_ERROR_CHECK` is especially useful during development.
-- In production builds, consider replacing it with custom error handling logic.
-
 ## Requirements
 
 - ESP-IDF installed and configured
-- An ESP32 or compatible development board
+- ESP32-S3 board (SRA board)
 
 ## Building and Flashing
 
@@ -82,12 +77,14 @@ idf.py -p (PORT) monitor
 
 Replace `(PORT)` with the actual serial port of your device.
 
+## Notes
+
+- `ESP_ERROR_CHECK` is especially useful during development.
+- In production builds, consider replacing it with custom error handling logic.
+- The example defines `func()` inside `app_main()`. This is a GCC extension; it works with the ESP-IDF toolchain but is not standard C.
+
 ## References
 
-- [ESP-IDF Documentation - Error Handling](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-reference/error-handling.html)
+- [ESP-IDF Documentation - Error Handling](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s3/api-reference/system/esp_err.html)
 - [FreeRTOS API Reference](https://www.freertos.org/a00106.html)
-
----
-
-Happy Coding! 🚀
 

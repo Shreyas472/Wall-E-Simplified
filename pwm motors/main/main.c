@@ -1,5 +1,5 @@
 #include <stdio.h>
-#include "pwm.c"
+#include "pwm.h"
 
 void app_main(void)
 {

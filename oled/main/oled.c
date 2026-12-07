@@ -1,27 +1,28 @@
-#include <stdio.h>
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
-#include "driver/i2c.h"
-#include "esp_log.h"
+#include <stdlib.h>
 #include <string.h>
 
-#define I2C_MASTER_SCL_IO           22      // GPIO for I2C SCL
-#define I2C_MASTER_SDA_IO           21      // GPIO for I2C SDA
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "driver/i2c_master.h"
+#include "esp_log.h"
+
+#include "oled.h"
+
+#define I2C_MASTER_SCL_IO           21
+#define I2C_MASTER_SDA_IO           14
 #define I2C_MASTER_NUM              I2C_NUM_0
 #define I2C_MASTER_FREQ_HZ          400000
-#define OLED_I2C_ADDRESS            0x3C    // Usually 0x3C or 0x3D
+#define OLED_I2C_ADDRESS            0x3C
 
-static const char *TAG = "OLED";
-
-// SSD1306 Commands
 #define OLED_CMD_DISPLAY_OFF        0xAE
 #define OLED_CMD_DISPLAY_ON         0xAF
 #define OLED_CMD_SET_CONTRAST       0x81
-#define OLED_CMD_SET_PAGE_ADDR      0xB0
-#define OLED_CMD_SET_COL_ADDR_LOW   0x00
-#define OLED_CMD_SET_COL_ADDR_HIGH  0x10
 
-// Simple 5x7 font (ASCII 32-127)
+static const char *TAG = "OLED";
+
+static i2c_master_bus_handle_t i2c_bus;
+static i2c_master_dev_handle_t oled_dev;
+
 static const uint8_t font5x7[][5] = {
     {0x00, 0x00, 0x00, 0x00, 0x00}, // Space
     {0x00, 0x00, 0x5F, 0x00, 0x00}, // !
@@ -84,108 +85,117 @@ static const uint8_t font5x7[][5] = {
     {0x61, 0x51, 0x49, 0x45, 0x43}, // Z
 };
 
-// I2C write command
-static esp_err_t oled_write_cmd(uint8_t cmd) {
-    uint8_t data[2] = {0x00, cmd};
-    return i2c_master_write_to_device(I2C_MASTER_NUM, OLED_I2C_ADDRESS, data, 2, pdMS_TO_TICKS(1000));
+static esp_err_t oled_i2c_init(void)
+{
+    i2c_master_bus_config_t bus_config = {
+        .i2c_port = I2C_MASTER_NUM,
+        .sda_io_num = I2C_MASTER_SDA_IO,
+        .scl_io_num = I2C_MASTER_SCL_IO,
+        .clk_source = I2C_CLK_SRC_DEFAULT,
+        .glitch_ignore_cnt = 7,
+        .flags.enable_internal_pullup = true,
+    };
+
+    esp_err_t ret = i2c_new_master_bus(&bus_config, &i2c_bus);
+    if (ret != ESP_OK) {
+        return ret;
+    }
+
+    i2c_device_config_t device_config = {
+        .dev_addr_length = I2C_ADDR_BIT_LEN_7,
+        .device_address = OLED_I2C_ADDRESS,
+        .scl_speed_hz = I2C_MASTER_FREQ_HZ,
+    };
+
+    return i2c_master_bus_add_device(i2c_bus, &device_config, &oled_dev);
 }
 
-// I2C write data
-static esp_err_t oled_write_data(uint8_t *data, size_t len) {
+static esp_err_t oled_write_cmd(uint8_t cmd)
+{
+    uint8_t data[2] = {0x00, cmd};
+    return i2c_master_transmit(oled_dev, data, sizeof(data), 1000);
+}
+
+static esp_err_t oled_write_data(const uint8_t *data, size_t len)
+{
     uint8_t *buf = malloc(len + 1);
+    if (buf == NULL) {
+        return ESP_ERR_NO_MEM;
+    }
+
     buf[0] = 0x40;
     memcpy(buf + 1, data, len);
-    esp_err_t ret = i2c_master_write_to_device(I2C_MASTER_NUM, OLED_I2C_ADDRESS, buf, len + 1, pdMS_TO_TICKS(1000));
+    esp_err_t ret = i2c_master_transmit(oled_dev, buf, len + 1, 1000);
     free(buf);
     return ret;
 }
 
-// Initialize OLED
-static void oled_init(void) {
+esp_err_t oled_init(void)
+{
+    esp_err_t ret = oled_i2c_init();
+    if (ret != ESP_OK) {
+        return ret;
+    }
+    ESP_LOGI(TAG, "I2C initialized successfully");
+
+    vTaskDelay(pdMS_TO_TICKS(100));
+
     oled_write_cmd(OLED_CMD_DISPLAY_OFF);
-    oled_write_cmd(0x20); // Set memory addressing mode
-    oled_write_cmd(0x00); // Horizontal addressing mode
-    oled_write_cmd(0xB0); // Set page start address
-    oled_write_cmd(0xC8); // Set COM output scan direction
-    oled_write_cmd(0x00); // Set low column address
-    oled_write_cmd(0x10); // Set high column address
-    oled_write_cmd(0x40); // Set start line address
+    oled_write_cmd(0x20);
+    oled_write_cmd(0x00);
+    oled_write_cmd(0xB0);
+    oled_write_cmd(0xC8);
+    oled_write_cmd(0x00);
+    oled_write_cmd(0x10);
+    oled_write_cmd(0x40);
     oled_write_cmd(OLED_CMD_SET_CONTRAST);
     oled_write_cmd(0xFF);
-    oled_write_cmd(0xA1); // Set segment re-map
-    oled_write_cmd(0xA6); // Set normal display
-    oled_write_cmd(0xA8); // Set multiplex ratio
+    oled_write_cmd(0xA1);
+    oled_write_cmd(0xA6);
+    oled_write_cmd(0xA8);
     oled_write_cmd(0x3F);
-    oled_write_cmd(0xA4); // Output follows RAM content
-    oled_write_cmd(0xD3); // Set display offset
+    oled_write_cmd(0xA4);
+    oled_write_cmd(0xD3);
     oled_write_cmd(0x00);
-    oled_write_cmd(0xD5); // Set display clock divide ratio
+    oled_write_cmd(0xD5);
     oled_write_cmd(0xF0);
-    oled_write_cmd(0xD9); // Set pre-charge period
+    oled_write_cmd(0xD9);
     oled_write_cmd(0x22);
-    oled_write_cmd(0xDA); // Set COM pins hardware configuration
+    oled_write_cmd(0xDA);
     oled_write_cmd(0x12);
-    oled_write_cmd(0xDB); // Set VCOMH
+    oled_write_cmd(0xDB);
     oled_write_cmd(0x20);
-    oled_write_cmd(0x8D); // Enable charge pump
+    oled_write_cmd(0x8D);
     oled_write_cmd(0x14);
     oled_write_cmd(OLED_CMD_DISPLAY_ON);
+
+    return ESP_OK;
 }
 
-// Clear display
-static void oled_clear(void) {
+void oled_clear(void)
+{
     uint8_t zero[128] = {0};
+
     for (int page = 0; page < 8; page++) {
         oled_write_cmd(0xB0 + page);
         oled_write_cmd(0x00);
         oled_write_cmd(0x10);
-        oled_write_data(zero, 128);
+        oled_write_data(zero, sizeof(zero));
     }
 }
 
-// Display string at position
-static void oled_display_string(uint8_t page, uint8_t col, const char *str) {
+void oled_display_string(uint8_t page, uint8_t col, const char *str)
+{
     oled_write_cmd(0xB0 + page);
     oled_write_cmd(col & 0x0F);
     oled_write_cmd(0x10 | (col >> 4));
-    
+
     while (*str) {
         if (*str >= 32 && *str <= 90) {
-            oled_write_data((uint8_t *)font5x7[*str - 32], 5);
+            oled_write_data(font5x7[*str - 32], sizeof(font5x7[0]));
             uint8_t space = 0x00;
             oled_write_data(&space, 1);
         }
         str++;
     }
-}
-
-void app_main(void) {
-    // Configure I2C
-    i2c_config_t conf = {
-        .mode = I2C_MODE_MASTER,
-        .sda_io_num = I2C_MASTER_SDA_IO,
-        .scl_io_num = I2C_MASTER_SCL_IO,
-        .sda_pullup_en = GPIO_PULLUP_ENABLE,
-        .scl_pullup_en = GPIO_PULLUP_ENABLE,
-        .master.clk_speed = I2C_MASTER_FREQ_HZ,
-    };
-    
-    i2c_param_config(I2C_MASTER_NUM, &conf);
-    i2c_driver_install(I2C_MASTER_NUM, conf.mode, 0, 0, 0);
-    
-    ESP_LOGI(TAG, "I2C initialized successfully");
-    
-    // Initialize OLED
-    vTaskDelay(pdMS_TO_TICKS(100));
-    oled_init();
-    oled_clear();
-    
-    ESP_LOGI(TAG, "OLED initialized successfully");
-    
-    // Display strings
-    oled_display_string(0, 0, "HELLO ESP32");
-    oled_display_string(2, 0, "OLED DISPLAY");
-    oled_display_string(4, 0, "128X64 PIXELS");
-    
-    ESP_LOGI(TAG, "String displayed");
 }
