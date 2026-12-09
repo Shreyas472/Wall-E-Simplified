@@ -29,7 +29,7 @@ void app_main(void)
     while(1) {
         for(int i = 0; i < 5; i++) {
             printf("%d: ", i);
-                printf("%d ", lsa_read(i));
+            printf("%d ", lsa_read(i));
         }
         printf("\n");
         vTaskDelay(500 / portTICK_PERIOD_MS);
@@ -37,52 +37,16 @@ void app_main(void)
 }
 ```
 
-### `lsa.c`
-```c
-#include "lsa.h"
+## Explanation of Key Functions
 
-const int LSA_PINS[LSA_NUM_SENSORS] = {LSA_PIN_0, LSA_PIN_1, LSA_PIN_2, LSA_PIN_3, LSA_PIN_4};
+### `lsa_configuration()`
+This function sets up the ADC for all five sensors. It creates a oneshot ADC unit on `ADC_UNIT_1` and prepares a channel configuration with 12-bit resolution and 12 dB attenuation, which gives the full 0 to 4095 range. It then loops over `LSA_PINS`, converts each GPIO number to an ADC channel with `adc_oneshot_io_to_channel()`, and configures that channel.
 
-static adc_oneshot_unit_handle_t adc1_handle;
-static adc_channel_t lsa_channels[LSA_NUM_SENSORS];
-static int lsa_readings[LSA_NUM_SENSORS];
+### `lsa_read(int i)`
+This function reads sensor `i`. It calls `adc_oneshot_read()` for the matching ADC channel, stores the result and returns the raw value from 0 to 4095.
 
-void lsa_configuration(void) {
-    adc_oneshot_unit_init_cfg_t unit_config = {
-        .unit_id = ADC_UNIT_1,
-    };
-    ESP_ERROR_CHECK(adc_oneshot_new_unit(&unit_config, &adc1_handle));
-
-    adc_oneshot_chan_cfg_t channel_config = {
-        .bitwidth = ADC_BITWIDTH_12,
-        .atten = ADC_ATTEN_DB_12,
-    };
-
-    for (int i = 0; i < LSA_NUM_SENSORS; i++) {
-        adc_unit_t unit;
-        ESP_ERROR_CHECK(adc_oneshot_io_to_channel(LSA_PINS[i], &unit, &lsa_channels[i]));
-        ESP_ERROR_CHECK(adc_oneshot_config_channel(adc1_handle, lsa_channels[i], &channel_config));
-    }
-}
-
-int lsa_read(int i) {
-    ESP_ERROR_CHECK(adc_oneshot_read(adc1_handle, lsa_channels[i], &lsa_readings[i]));
-    return lsa_readings[i];
-}
-```
-
-### `pindefs.h`
-```c
-#define LSA_NUM_SENSORS 5
-
-#define LSA_PIN_0 4
-#define LSA_PIN_1 5
-#define LSA_PIN_2 6
-#define LSA_PIN_3 7
-#define LSA_PIN_4 8
-
-extern const int LSA_PINS[LSA_NUM_SENSORS];
-```
+### Sensor pins in `pindefs.h`
+The five sensor pins are defined as `LSA_PIN_0` to `LSA_PIN_4` (GPIO 4 to 8), along with `LSA_NUM_SENSORS`. The `LSA_PINS` array in `lsa.c` collects them so the configuration loop and the read function can work with an index instead of a separate variable per sensor.
 
 ## Expected Output
 

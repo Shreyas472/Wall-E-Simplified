@@ -48,6 +48,32 @@ void app_main(void)
 }
 ```
 
+## Explanation of Key Functions
+
+### `led_matrix_init()`
+This function prepares the whole display. It clears the framebuffer, configures the LOAD pin as an output, and starts the SPI bus with DIN on GPIO 16 and CLK on GPIO 18. The MAX7219 is added as an SPI device at 1 MHz in mode 0. The function then writes the MAX7219 configuration registers: display test off, scan limit 7 (all eight columns), decode mode 0 (raw pixel data), brightness 4, and shutdown register 1 (normal operation). It finishes by clearing the display.
+
+### `write_register(uint8_t reg, uint8_t value)`
+This helper sends one 16-bit MAX7219 frame: the register address followed by the value. It pulls LOAD low, transmits both bytes over SPI, then pulls LOAD high so the MAX7219 latches the data.
+
+### `led_matrix_set_brightness(uint8_t level)`
+This function checks that `level` is between 0 and 15, then writes it to the MAX7219 intensity register.
+
+### `led_matrix_set_pixel(uint8_t x, uint8_t y, bool on)`
+This function turns one LED on or off in the framebuffer. It checks the coordinates, builds a bit mask for column `x` in row `y`, and sets or clears that bit. The display is not updated until `led_matrix_show()` is called.
+
+### `logical_rows_to_board_columns()`
+The letters are stored as eight rows, but the MAX7219 expects one byte per column. This helper converts the row-based framebuffer into eight column bytes and flips the bit order so the picture appears upright on the matrix.
+
+### `led_matrix_show()`
+This function converts the framebuffer with `logical_rows_to_board_columns()` and writes each column byte to the MAX7219 digit registers `DIGIT0` to `DIGIT7`.
+
+### `led_matrix_clear()`
+This function fills the framebuffer with zeros and calls `led_matrix_show()` so every LED turns off.
+
+### `display_pattern(const uint8_t pattern[LED_MATRIX_HEIGHT])`
+This function draws one 8x8 letter. It clears the display, walks through every row and column, and calls `led_matrix_set_pixel()` wherever the pattern bit is `1`. The leftmost LED is the most significant bit of each row byte. It then calls `led_matrix_show()` to send the finished picture to the matrix.
+
 ## Expected Output
 
 The serial monitor prints the letter being displayed:
