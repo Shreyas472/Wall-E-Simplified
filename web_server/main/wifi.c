@@ -10,6 +10,7 @@
 #define WIFI_SSID     "your ssid"
 #define WIFI_PASSWORD "your password"
 
+// Print connection state and the assigned IP address.
 static void wifi_event_handler(void *event_handler_arg,
                                esp_event_base_t event_base,
                                int32_t event_id,
@@ -37,6 +38,7 @@ static void wifi_event_handler(void *event_handler_arg,
     }
 }
 
+// Initialize Wi-Fi and connect to the configured access point.
 void wifi_connect(void)
 {
     esp_netif_init();

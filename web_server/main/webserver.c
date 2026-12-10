@@ -12,6 +12,7 @@ static const char *TAG = "ESP32 Server";
 static int integer;
 static char stringg[64];
 
+// Serve the HTML form page.
 static esp_err_t get_handler(httpd_req_t *req)
 {
     const char resp[] =
@@ -83,6 +84,7 @@ static esp_err_t get_handler(httpd_req_t *req)
     return ESP_OK;
 }
 
+// Parse the query string and store the submitted values.
 static esp_err_t get_handler_str(httpd_req_t *req)
 {
     char *buf;
@@ -136,6 +138,7 @@ static const httpd_uri_t uri_get_input = {
     .user_ctx = NULL,
 };
 
+// Start the HTTP server and register both URI handlers.
 esp_err_t webserver_start(void)
 {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();

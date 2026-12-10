@@ -13,6 +13,7 @@ static mcpwm_gen_handle_t motor_genb[2];
 static const int motor_pins_a[2] = {MOTOR_PIN_0A, MOTOR_PIN_1A};
 static const int motor_pins_b[2] = {MOTOR_PIN_0B, MOTOR_PIN_1B};
 
+// Set up the MCPWM timer, operator, comparators and generators for one motor.
 static void motor_init(int index, int pin_a, int pin_b)
 {
     mcpwm_timer_config_t timer_config = {
@@ -57,6 +58,7 @@ static void motor_init(int index, int pin_a, int pin_b)
         MCPWM_GEN_COMPARE_EVENT_ACTION(MCPWM_TIMER_DIRECTION_UP, motor_cmpb[index], MCPWM_GEN_ACTION_LOW)));
 }
 
+// Clamp the duty cycle and update both comparators for one motor.
 static void pwm_set_duty(int index, float duty_cycle)
 {
     if (duty_cycle < 0) {
@@ -71,6 +73,7 @@ static void pwm_set_duty(int index, float duty_cycle)
     ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(motor_cmpb[index], compare_value));
 }
 
+// Initialize MCPWM objects for both motors.
 void initialize_pwm_gpio_pins(void)
 {
     for (int i = 0; i < 2; i++) {
@@ -78,6 +81,7 @@ void initialize_pwm_gpio_pins(void)
     }
 }
 
+// Enable and start the MCPWM timers.
 void pwm_gpio_configuration(void)
 {
     for (int i = 0; i < 2; i++) {
@@ -86,6 +90,7 @@ void pwm_gpio_configuration(void)
     }
 }
 
+// Drive both motors forward at the given duty cycle.
 void pwm_motor_forward(float duty_cycle)
 {
     for (int i = 0; i < 2; i++) {
@@ -96,6 +101,7 @@ void pwm_motor_forward(float duty_cycle)
     pwm_set_duty(1, duty_cycle);
 }
 
+// Drive both motors backward at the given duty cycle.
 void pwm_motor_backward(float duty_cycle)
 {
     for (int i = 0; i < 2; i++) {

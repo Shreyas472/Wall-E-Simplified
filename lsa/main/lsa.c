@@ -6,6 +6,7 @@ static adc_oneshot_unit_handle_t adc1_handle;
 static adc_channel_t lsa_channels[LSA_NUM_SENSORS];
 static int lsa_readings[LSA_NUM_SENSORS];
 
+// Configure ADC1 and map each LSA pin to an ADC channel.
 void lsa_configuration(void) {
     adc_oneshot_unit_init_cfg_t unit_config = {
         .unit_id = ADC_UNIT_1,
@@ -24,6 +25,7 @@ void lsa_configuration(void) {
     }
 }
 
+// Read and return the raw ADC value for sensor i.
 int lsa_read(int i) {
     ESP_ERROR_CHECK(adc_oneshot_read(adc1_handle, lsa_channels[i], &lsa_readings[i]));
     return lsa_readings[i];

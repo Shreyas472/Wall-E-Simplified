@@ -11,17 +11,20 @@ static const char *TAG = "MPU6050";
 static i2c_master_bus_handle_t i2c_bus;
 static i2c_master_dev_handle_t mpu_dev;
 
+// Write one byte to an MPU6050 register.
 static esp_err_t mpu6050_write_register(uint8_t reg, uint8_t value)
 {
     uint8_t data[2] = {reg, value};
     return i2c_master_transmit(mpu_dev, data, sizeof(data), 1000);
 }
 
+// Read a sequence of bytes starting from an MPU6050 register.
 static esp_err_t mpu6050_read_registers(uint8_t reg, uint8_t *data, size_t len)
 {
     return i2c_master_transmit_receive(mpu_dev, &reg, 1, data, len, 1000);
 }
 
+// Initialize I2C, check the sensor ID, and wake the MPU6050.
 void mpu6050_init(void)
 {
     i2c_master_bus_config_t bus_config = {
@@ -49,6 +52,7 @@ void mpu6050_init(void)
     vTaskDelay(pdMS_TO_TICKS(100));
 }
 
+// Read raw accelerometer data and convert it to g units.
 void mpu6050_read_accel(float accel[3])
 {
     uint8_t data[6];
@@ -63,6 +67,7 @@ void mpu6050_read_accel(float accel[3])
     accel[2] = az / ACCEL_SCALE;
 }
 
+// Convert roll, pitch and Z acceleration into a tilt label.
 const char *mpu6050_tilt_state(float roll, float pitch, float az)
 {
     if (az < -0.5f) {

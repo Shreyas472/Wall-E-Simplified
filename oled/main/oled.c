@@ -85,6 +85,7 @@ static const uint8_t font5x7[][5] = {
     {0x61, 0x51, 0x49, 0x45, 0x43}, // Z
 };
 
+// Create the I2C bus and add the OLED as a device.
 static esp_err_t oled_i2c_init(void)
 {
     i2c_master_bus_config_t bus_config = {
@@ -110,12 +111,14 @@ static esp_err_t oled_i2c_init(void)
     return i2c_master_bus_add_device(i2c_bus, &device_config, &oled_dev);
 }
 
+// Send one command byte to the OLED.
 static esp_err_t oled_write_cmd(uint8_t cmd)
 {
     uint8_t data[2] = {0x00, cmd};
     return i2c_master_transmit(oled_dev, data, sizeof(data), 1000);
 }
 
+// Send pixel data prefixed with the data control byte.
 static esp_err_t oled_write_data(const uint8_t *data, size_t len)
 {
     uint8_t *buf = malloc(len + 1);
@@ -130,6 +133,7 @@ static esp_err_t oled_write_data(const uint8_t *data, size_t len)
     return ret;
 }
 
+// Set up I2C and send the SSD1306 startup sequence.
 esp_err_t oled_init(void)
 {
     esp_err_t ret = oled_i2c_init();
@@ -172,6 +176,7 @@ esp_err_t oled_init(void)
     return ESP_OK;
 }
 
+// Clear all eight pages of the display.
 void oled_clear(void)
 {
     uint8_t zero[128] = {0};
@@ -184,6 +189,7 @@ void oled_clear(void)
     }
 }
 
+// Draw a string at the given page and column.
 void oled_display_string(uint8_t page, uint8_t col, const char *str)
 {
     oled_write_cmd(0xB0 + page);

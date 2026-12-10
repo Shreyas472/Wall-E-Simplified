@@ -22,6 +22,7 @@ enum {
 static uint8_t framebuffer[LED_MATRIX_HEIGHT];
 static spi_device_handle_t spi_device;
 
+// Send one register/value pair to the MAX7219 and latch it.
 static esp_err_t write_register(uint8_t reg, uint8_t value)
 {
     uint8_t tx_data[2] = {reg, value};
@@ -44,6 +45,7 @@ static esp_err_t write_register(uint8_t reg, uint8_t value)
     return err;
 }
 
+// Convert row-based pixels to the column bytes the MAX7219 expects.
 static void logical_rows_to_board_columns(const uint8_t rows[LED_MATRIX_HEIGHT],
                                           uint8_t columns[LED_MATRIX_HEIGHT])
 {
@@ -59,6 +61,7 @@ static void logical_rows_to_board_columns(const uint8_t rows[LED_MATRIX_HEIGHT],
     }
 }
 
+// Set up the LOAD pin, SPI bus and MAX7219 registers.
 esp_err_t led_matrix_init(void)
 {
     memset(framebuffer, 0, sizeof(framebuffer));
@@ -118,6 +121,7 @@ esp_err_t led_matrix_init(void)
     return led_matrix_clear();
 }
 
+// Set the display brightness from 0 to 15.
 esp_err_t led_matrix_set_brightness(uint8_t level)
 {
     if (level > 0x0F) {
@@ -126,6 +130,7 @@ esp_err_t led_matrix_set_brightness(uint8_t level)
     return write_register(MAX7219_REG_INTENSITY, level);
 }
 
+// Set or clear one LED in the framebuffer.
 esp_err_t led_matrix_set_pixel(uint8_t x, uint8_t y, bool on)
 {
     if (x >= LED_MATRIX_WIDTH || y >= LED_MATRIX_HEIGHT) {
@@ -141,6 +146,7 @@ esp_err_t led_matrix_set_pixel(uint8_t x, uint8_t y, bool on)
     return ESP_OK;
 }
 
+// Send the framebuffer to the MAX7219.
 esp_err_t led_matrix_show(void)
 {
     uint8_t columns[LED_MATRIX_HEIGHT];
@@ -155,12 +161,14 @@ esp_err_t led_matrix_show(void)
     return ESP_OK;
 }
 
+// Clear the framebuffer and turn all LEDs off.
 esp_err_t led_matrix_clear(void)
 {
     memset(framebuffer, 0, sizeof(framebuffer));
     return led_matrix_show();
 }
 
+// Draw one 8x8 pattern and show it on the matrix.
 void display_pattern(const uint8_t pattern[LED_MATRIX_HEIGHT])
 {
     ESP_ERROR_CHECK(led_matrix_clear());
